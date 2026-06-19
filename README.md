@@ -34,8 +34,8 @@ Credits used: ~2,014 characters
 ### Install
 
 ```bash
-git clone https://github.com/HenryLabsConsulting/narration-tool.git
-cd narration-tool
+git clone https://github.com/HenryLabsConsulting/narration-tool-public.git
+cd narration-tool-public
 pip install -r requirements.txt
 cp .env.example .env
 ```
