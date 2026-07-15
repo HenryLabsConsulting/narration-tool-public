@@ -68,8 +68,39 @@ def strip_markdown(text: str) -> str:
     return text.strip()
 
 
+def _hard_wrap(segment: str, max_chars: int) -> list[str]:
+    """Force-split a single oversized segment into pieces <= max_chars.
+
+    Splits at the last whitespace at-or-before the max_chars boundary so
+    words stay intact. Falls back to a hard character cut if a single
+    token (no whitespace) is itself longer than max_chars.
+    """
+    pieces = []
+    remaining = segment
+    while len(remaining) > max_chars:
+        window = remaining[:max_chars]
+        split_at = None
+        for match in re.finditer(r"\s", window):
+            split_at = match.start()
+        if split_at is not None:
+            pieces.append(remaining[:split_at].rstrip())
+            remaining = remaining[split_at:].lstrip()
+        else:
+            # No whitespace to split on - hard-cut the oversized token.
+            pieces.append(remaining[:max_chars])
+            remaining = remaining[max_chars:]
+    if remaining:
+        pieces.append(remaining)
+    return pieces
+
+
 def chunk_text(text: str, max_chars: int = CHUNK_SIZE) -> list[str]:
-    """Split text into chunks at sentence boundaries."""
+    """Split text into chunks at sentence boundaries.
+
+    Sentences (or sentence-less runs of text, e.g. punctuation-free bullet
+    lists) that individually exceed max_chars are force-split on whitespace
+    so no returned chunk ever exceeds max_chars.
+    """
     if len(text) <= max_chars:
         return [text]
 
@@ -80,7 +111,17 @@ def chunk_text(text: str, max_chars: int = CHUNK_SIZE) -> list[str]:
     sentences = re.split(r"(?<=[.!?])\s+", text)
 
     for sentence in sentences:
-        if len(current) + len(sentence) + 1 > max_chars:
+        if len(sentence) > max_chars:
+            # This single sentence/segment is itself too big for one chunk.
+            # Flush whatever's pending, then hard-wrap the oversized piece.
+            if current:
+                chunks.append(current.strip())
+            pieces = _hard_wrap(sentence, max_chars)
+            # All but the last piece are full chunks; keep the last as the
+            # accumulator so it can still merge with what follows.
+            chunks.extend(pieces[:-1])
+            current = pieces[-1]
+        elif len(current) + len(sentence) + 1 > max_chars:
             if current:
                 chunks.append(current.strip())
             current = sentence
