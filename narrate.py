@@ -160,6 +160,24 @@ def synthesize_speech(text: str, voice_id: str, model_id: str = "eleven_multilin
     return response.content
 
 
+def read_input_text(input_file: Path) -> str:
+    """Read a file as text, falling back gracefully when it is not valid UTF-8.
+
+    Files saved from Word or other Windows apps are often cp1252-encoded.
+    Rather than crashing with a raw UnicodeDecodeError, emit a clear warning
+    and substitute the replacement character for any undecodable bytes.
+    """
+    try:
+        return input_file.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        print(
+            f"Warning: {input_file.name} is not valid UTF-8 — non-UTF-8 characters "
+            "have been replaced. Re-save the file as UTF-8 for best results.",
+            file=sys.stderr,
+        )
+        return input_file.read_text(encoding="utf-8", errors="replace")
+
+
 def narrate(input_path: str, output_path: str, voice_id: str = DEFAULT_VOICE_ID):
     """Main pipeline: read file -> strip markdown -> chunk -> TTS -> save audio."""
     if not API_KEY:
@@ -173,7 +191,7 @@ def narrate(input_path: str, output_path: str, voice_id: str = DEFAULT_VOICE_ID)
         print(f"Error: {input_path} not found", file=sys.stderr)
         sys.exit(1)
 
-    text = input_file.read_text(encoding="utf-8")
+    text = read_input_text(input_file)
 
     # Strip markdown if .md file
     if input_file.suffix == ".md":

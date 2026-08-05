@@ -4,6 +4,9 @@ B55: a single sentence/segment (a run of text between [.!?]+whitespace
 boundaries) that itself exceeds max_chars used to be emitted as one
 oversized chunk instead of being hard-split, which guarantees a 400 from
 the ElevenLabs API on punctuation-free input (e.g. long bullet lists).
+
+Also covers B57: non-UTF-8 input (e.g. cp1252 from Word paste) must not
+crash with a raw UnicodeDecodeError.
 """
 
 import re
@@ -12,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from narrate import chunk_text  # noqa: E402
+from narrate import chunk_text, read_input_text
 
 
 def _assert_all_chunks_within_limit(chunks, max_chars):
@@ -78,3 +81,45 @@ def test_default_chunk_size_matches_elevenlabs_limit():
     from narrate import CHUNK_SIZE
 
     assert CHUNK_SIZE <= 5000
+
+
+# ---------------------------------------------------------------------------
+# B57: non-UTF-8 input (cp1252 / Word paste) must not crash
+# ---------------------------------------------------------------------------
+
+
+def test_utf8_file_reads_normally(tmp_path):
+    """A plain UTF-8 file is returned unchanged."""
+    f = tmp_path / "sample.md"
+    f.write_text("Hello world. Café.", encoding="utf-8")
+    assert read_input_text(f) == "Hello world. Café."
+
+
+def test_cp1252_file_does_not_raise(tmp_path):
+    """A cp1252-encoded file must not raise UnicodeDecodeError."""
+    f = tmp_path / "word_paste.md"
+    # \x93\x94 are cp1252 left/right double-quotes; invalid in UTF-8
+    f.write_bytes(b"Hello \x93world\x94.")
+    result = read_input_text(f)
+    assert isinstance(result, str)
+    assert "Hello" in result
+    assert "world" in result
+
+
+def test_cp1252_file_emits_warning(tmp_path, capsys):
+    """A non-UTF-8 file triggers a human-readable warning on stderr."""
+    f = tmp_path / "word_paste.md"
+    f.write_bytes(b"Smart \x93quotes\x94 from Word.")
+    read_input_text(f)
+    captured = capsys.readouterr()
+    assert "UTF-8" in captured.err
+    assert f.name in captured.err
+
+
+def test_cp1252_replacement_characters_present(tmp_path):
+    """Non-UTF-8 bytes are replaced rather than silently dropped."""
+    f = tmp_path / "word_paste.md"
+    f.write_bytes(b"A\x93B")  # byte 0x93 is invalid UTF-8
+    result = read_input_text(f)
+    # The replacement character � must appear where the bad byte was.
+    assert "�" in result or result == "A�B"
