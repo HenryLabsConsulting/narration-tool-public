@@ -14,6 +14,12 @@ Output: story.mp3 (1m 52s)
 Credits used: ~2,014 characters
 ```
 
+## Sample Output
+
+Hear what the tool produces from [`sample.md`](sample.md) (a short story, ~2,000 characters):
+
+**[sample.mp3](https://github.com/HenryLabsConsulting/narration-tool-public/releases/download/v1.0/sample.mp3)** — narrated by the default George voice (~1m 52s)
+
 ## What It Does
 
 1. Reads a `.md` or `.txt` file
