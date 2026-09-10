@@ -226,7 +226,14 @@ def narrate(input_path: str, output_path: str, voice_id: str = DEFAULT_VOICE_ID)
     output_file = Path(output_path)
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
-    fmt = "wav" if output_file.suffix == ".wav" else "mp3"
+    SUPPORTED_EXTS = {".mp3", ".wav"}
+    if output_file.suffix.lower() not in SUPPORTED_EXTS:
+        print(
+            f"Warning: output extension '{output_file.suffix}' is not supported. "
+            "Use .mp3 or .wav — defaulting to mp3 encoding.",
+            file=sys.stderr,
+        )
+    fmt = "wav" if output_file.suffix.lower() == ".wav" else "mp3"
     combined.export(str(output_file), format=fmt)
 
     duration_sec = len(combined) / 1000

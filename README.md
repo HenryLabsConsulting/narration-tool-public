@@ -7,11 +7,11 @@ python narrate.py sample.md -o story.mp3
 ```
 
 ```
-Input: sample.md (2,014 characters)
+Input: sample.md (2,138 characters)
 Processing 1 chunk(s)...
-  [1/1] Synthesizing (2,014 chars)...
+  [1/1] Synthesizing (2,138 chars)...
 Output: story.mp3 (1m 52s)
-Credits used: ~2,014 characters
+Credits used: ~2,138 characters
 ```
 
 ## Sample Output
